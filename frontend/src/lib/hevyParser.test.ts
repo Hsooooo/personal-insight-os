@@ -3,6 +3,7 @@ import {
   applyExerciseMappings,
   fuzzyMatchHevyName,
   getUnmappedExercises,
+  nowLocalIso,
   parseHevyText,
   removeHevyMapping,
   setHevyMapping,
@@ -43,6 +44,27 @@ describe('parseHevyText', () => {
   it('handles 12 AM/PM edge cases', () => {
     expect(parseHevyText('A\n월요일, 1월 5, 2026 12:30오전\n스쿼트\n세트 1: 6 회')?.startTime).toBe('2026-01-05T00:30:00');
     expect(parseHevyText('A\n월요일, 1월 5, 2026 12:30오후\n스쿼트\n세트 1: 6 회')?.startTime).toBe('2026-01-05T12:30:00');
+  });
+
+  it('parses the new "YYYY년 M월 D일 요일 HH:mm" format as local time', () => {
+    const w = parseHevyText('가어삼\n2026년 12월 6일 일요일 14:40\n\n벤치 프레스 (바벨)\n세트 1: 65 kg x 10\n\n벤치 딥\n세트 1: 12 회\n\n@hevyapp\nhttps://hevy.com/workout/x');
+    expect(w?.startTime).toBe('2026-12-06T14:40:00');
+    expect(w?.startTimeParsed).toBe(true);
+    expect(w?.exercises.map((e) => e.hevyName)).toEqual(['벤치 프레스 (바벨)', '벤치 딥']);
+  });
+
+  it('accepts 오전/오후 markers and single-digit hours in the new format', () => {
+    expect(parseHevyText('A\n2026년 1월 5일 월요일 오후 2:05\n스쿼트\n세트 1: 6 회')?.startTime).toBe('2026-01-05T14:05:00');
+    expect(parseHevyText('A\n2026년 1월 5일 월요일 7:05\n스쿼트\n세트 1: 6 회')?.startTime).toBe('2026-01-05T07:05:00');
+  });
+
+  it('falls back to the local (not UTC) current time and flags it when the date line is unreadable', () => {
+    const before = nowLocalIso();
+    const w = parseHevyText('A\n알 수 없는 날짜\n스쿼트\n세트 1: 6 회');
+    expect(w?.startTimeParsed).toBe(false);
+    const after = nowLocalIso();
+    const start = w?.startTime ?? '';
+    expect(start >= before && start <= after).toBe(true);
   });
 
   it('returns null for too-short or exercise-less input', () => {

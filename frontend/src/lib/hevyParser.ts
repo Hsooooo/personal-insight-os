@@ -17,6 +17,8 @@ export interface ParsedHevyExercise {
 export interface ParsedHevyWorkout {
   activityName: string;
   startTime: string;
+  /** false면 날짜 줄을 읽지 못해 현재 로컬 시각으로 채운 것 — 사용자 확인 필요 */
+  startTimeParsed: boolean;
   exercises: ParsedHevyExercise[];
 }
 
@@ -112,22 +114,47 @@ export function fuzzyMatchHevyName(
 }
 
 /* ─── 날짜 파싱 ─── */
-function parseHevyDateTime(line: string): string | null {
-  // 예: "화요일, 5월 26, 2026 9:04오후"
-  const match = line.match(
-    /(\d{1,2})월\s+(\d{1,2}),\s+(\d{4})\s+(\d{1,2}):(\d{2})(오전|오후)/
+function pad2(n: number): string {
+  return n.toString().padStart(2, '0');
+}
+
+function toLocalIso(year: number, month: number, day: number, hour: number, min: number): string {
+  return `${year}-${pad2(month)}-${pad2(day)}T${pad2(hour)}:${pad2(min)}:00`;
+}
+
+function to24h(hour: number, ampm?: string): number {
+  if (ampm === '오후' || ampm?.toUpperCase() === 'PM') return hour === 12 ? 12 : hour + 12;
+  if (ampm === '오전' || ampm?.toUpperCase() === 'AM') return hour === 12 ? 0 : hour;
+  return hour;
+}
+
+/** 브라우저 로컬 시각(사용자 기준 KST)을 LocalDateTime 문자열로. toISOString()은 UTC라 쓰지 않는다. */
+export function nowLocalIso(date: Date = new Date()): string {
+  return toLocalIso(date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes());
+}
+
+export function parseHevyDateTime(line: string): string | null {
+  // 신규 형식: "2026년 12월 6일 일요일 14:40" (오전/오후 표기가 붙는 경우도 허용)
+  const ymd = line.match(
+    /(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s*[가-힣]+요일)?,?\s*(오전|오후)?\s*(\d{1,2}):(\d{2})\s*(오전|오후|AM|PM|am|pm)?/
   );
-  if (!match) return null;
-  const [, month, day, year, hour, min, ampm] = match;
-  let h = parseInt(hour, 10);
-  if (ampm === '오후' && h !== 12) h += 12;
-  if (ampm === '오전' && h === 12) h = 0;
-  const m = parseInt(min, 10);
-  const mon = parseInt(month, 10).toString().padStart(2, '0');
-  const d = parseInt(day, 10).toString().padStart(2, '0');
-  const hs = h.toString().padStart(2, '0');
-  const ms = m.toString().padStart(2, '0');
-  return `${year}-${mon}-${d}T${hs}:${ms}:00`;
+  if (ymd) {
+    const [, year, month, day, ampmBefore, hour, min, ampmAfter] = ymd;
+    const h = to24h(parseInt(hour, 10), ampmBefore || ampmAfter);
+    return toLocalIso(parseInt(year, 10), parseInt(month, 10), parseInt(day, 10), h, parseInt(min, 10));
+  }
+
+  // 구 형식: "화요일, 5월 26, 2026 9:04오후"
+  const mdy = line.match(
+    /(\d{1,2})월\s+(\d{1,2}),\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*(오전|오후)?/
+  );
+  if (mdy) {
+    const [, month, day, year, hour, min, ampm] = mdy;
+    const h = to24h(parseInt(hour, 10), ampm);
+    return toLocalIso(parseInt(year, 10), parseInt(month, 10), parseInt(day, 10), h, parseInt(min, 10));
+  }
+
+  return null;
 }
 
 /* ─── 세트 파싱 ─── */
@@ -220,7 +247,8 @@ export function parseHevyText(text: string): ParsedHevyWorkout | null {
 
   return {
     activityName,
-    startTime: startTime || new Date().toISOString().slice(0, 19),
+    startTime: startTime ?? nowLocalIso(),
+    startTimeParsed: startTime !== null,
     exercises,
   };
 }

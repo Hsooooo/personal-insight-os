@@ -88,7 +88,7 @@ export default function HevyImportDialog({ open, onOpenChange, exerciseNames }: 
                 className="w-full h-40 rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={`울동이름\n화요일, 5월 26, 2026 9:04오후\n\n풀 업\n세트 1: 6 회\n...\n\n@hevyapp`}
+                placeholder={`운동이름\n2026년 12월 6일 일요일 14:40\n\n풀 업\n세트 1: 6 회\n...\n\n@hevyapp`}
               />
             </div>
             <div className="space-y-2">
@@ -119,7 +119,24 @@ export default function HevyImportDialog({ open, onOpenChange, exerciseNames }: 
           <div className="space-y-4">
             <div className="rounded-md bg-muted p-3 space-y-1">
               <p className="text-sm font-medium">{parsed.activityName}</p>
-              <p className="text-xs text-muted-foreground">{parsed.startTime.replace('T', ' ')}</p>
+              <div className="flex items-center gap-2 pt-1">
+                <Label htmlFor="hevy-start-time" className="text-xs shrink-0">시작 시각</Label>
+                <input
+                  id="hevy-start-time"
+                  type="datetime-local"
+                  value={parsed.startTime.slice(0, 16)}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setParsed({ ...parsed, startTime: `${e.target.value}:00`, startTimeParsed: true });
+                  }}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                />
+              </div>
+              {!parsed.startTimeParsed && (
+                <p className="text-xs text-amber-700">
+                  날짜를 읽지 못해 현재 시각으로 채웠습니다. 실제 운동 시각을 확인해주세요.
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">{parsed.exercises.length}개 운 · {parsed.exercises.reduce((s, e) => s + e.sets.length, 0)}세트</p>
             </div>
 
