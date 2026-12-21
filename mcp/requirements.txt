@@ -1,7 +1,7 @@
 # PIOS Coach MCP server — mcp Python SDK 2.x (MCPServer, spec 2026-07-28 + 2025-era clients)
 # Python >= 3.10 (SDK 요구사항). Docker 이미지는 python:3.12.13-slim
 mcp>=2.3.0,<3
-httpx>=0.28.1,<0.29
+httpx>=0.29.0,<0.30
 starlette>=1.10,<2
 uvicorn>=0.54,<1
 pydantic>=2.12,<3
